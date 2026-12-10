@@ -58,9 +58,9 @@ export function RaceTrack({ race, predicted, auto, onInspect, onFinishChange }: 
     <div className="track-footer">
       <div className="finish-setting"><span><Icon name="flag" size={16}/> ระยะเส้นชัย</span>
         <div className="stepper">
-          <button aria-label="ลดระยะเส้นชัย" disabled={race.total > 0 || auto || race.finish === MIN_FINISH} onClick={() => onFinishChange(race.finish - 1)}><Icon name="minus" size={14}/></button>
+          <button type="button" aria-label="ลดระยะเส้นชัย" disabled={race.total > 0 || auto || race.finish === MIN_FINISH} onClick={() => onFinishChange(race.finish - 1)}><Icon name="minus" size={14}/></button>
           <output aria-live="polite">{race.finish} ช่อง</output>
-          <button aria-label="เพิ่มระยะเส้นชัย" disabled={race.total > 0 || auto || race.finish === MAX_FINISH} onClick={() => onFinishChange(race.finish + 1)}><Icon name="plus" size={14}/></button>
+          <button type="button" aria-label="เพิ่มระยะเส้นชัย" disabled={race.total > 0 || auto || race.finish === MAX_FINISH} onClick={() => onFinishChange(race.finish + 1)}><Icon name="plus" size={14}/></button>
         </div>
       </div>
       <div className="roll-tally"><Icon name="dice" size={16}/> ทอยแล้ว <strong data-testid="race-total">{formatNumber(race.total)}</strong> ครั้ง</div>

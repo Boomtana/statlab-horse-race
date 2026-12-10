@@ -21,6 +21,7 @@ const shapes = {
   check: <path d="m4 12 5 5L20 6"/>,
   lock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
   table: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18m-18 5h18M10 4v16"/></>,
+  download: <><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></>,
 }
 export type IconName = keyof typeof shapes
 

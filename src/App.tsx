@@ -3,19 +3,23 @@ import { ConceptPanel, Help, HorseDetails } from './components/Concepts'
 import { DiceDisplay } from './components/DiceDisplay'
 import { DistributionChart, FrequencyTable } from './components/DistributionChart'
 import { Icon, Logo } from './components/Icon'
+import { RaceDashboard } from './components/RaceDashboard'
 import { RaceTrack } from './components/RaceTrack'
 import { rollTwoDice } from './lib/dice'
 import { formatNumber } from './lib/format'
+import { appendRaceRound, type RaceRoundRecord } from './lib/history'
 import { HORSES } from './lib/probability'
 import { applyExperimentRolls, applyRollToRace, createExperiment, createRace } from './lib/simulation'
 
-type Mode = 'race' | 'experiment'
+type Mode = 'race' | 'experiment' | 'dashboard'
 const ANIMATION_MS = 220
 const AUTO_DELAY_MS = 420
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('race')
   const [race, setRace] = useState(() => createRace())
+  const [raceId, setRaceId] = useState(1)
+  const [raceHistory, setRaceHistory] = useState<readonly RaceRoundRecord[]>([])
   const [experiment, setExperiment] = useState(createExperiment)
   const [prediction, setPrediction] = useState<number | null>(null)
   const [reason, setReason] = useState('')
@@ -29,6 +33,7 @@ export default function App() {
   const animationTimer = useRef<number | null>(null)
   const autoTimer = useRef<number | null>(null)
   const autoActive = useRef(false)
+  const recordedRaceId = useRef<number | null>(null)
   const canRace = prediction !== null && reason.trim().length > 0 && race.winner === null
   const predictionLocked = race.total > 0 || auto
 
@@ -52,6 +57,7 @@ export default function App() {
 
   const animateRoll = useCallback(() => {
     if (!animation) return
+    if (animationTimer.current !== null) window.clearTimeout(animationTimer.current)
     setRolling(true)
     animationTimer.current = window.setTimeout(clearAnimation, ANIMATION_MS)
   }, [animation, clearAnimation])
@@ -72,10 +78,29 @@ export default function App() {
     }
     autoTimer.current = window.setTimeout(() => {
       autoTimer.current = null
-      if (autoActive.current) advanceRace()
+      if (!autoActive.current) return
+      if (animationTimer.current !== null) clearAnimation()
+      advanceRace()
     }, AUTO_DELAY_MS)
-    return () => { if (autoTimer.current !== null) window.clearTimeout(autoTimer.current) }
-  }, [auto, mode, race.total, race.winner, advanceRace, stopAuto])
+    return () => {
+      if (autoTimer.current !== null) window.clearTimeout(autoTimer.current)
+      autoTimer.current = null
+    }
+  }, [auto, mode, race.total, race.winner, advanceRace, clearAnimation, stopAuto])
+
+  // Record each completed race once, even under React StrictMode double-invocation.
+  useEffect(() => {
+    if (race.winner === null || prediction === null) return
+    if (recordedRaceId.current === raceId) return
+    recordedRaceId.current = raceId
+    setRaceHistory(previous => appendRaceRound(previous, {
+      predicted: prediction,
+      winner: race.winner!,
+      rolls: race.total,
+      finish: race.finish,
+      reason,
+    }))
+  }, [race.winner, race.total, race.finish, prediction, reason, raceId])
 
   function toggleAuto() {
     if (autoActive.current) { stopAuto(); return }
@@ -96,6 +121,7 @@ export default function App() {
     stopAuto()
     clearAnimation()
     setRace(createRace(race.finish))
+    setRaceId(id => id + 1)
     setPrediction(null)
     setReason('')
     setRaceTheory(false)
@@ -141,6 +167,7 @@ export default function App() {
       <nav className="mode-bar" aria-label="โหมดกิจกรรม" id="activity">
         <button type="button" className={mode === 'race' ? 'selected' : ''} aria-pressed={mode === 'race'} onClick={() => changeMode('race')}><Icon name="flag" size={20}/> แข่งม้า</button>
         <button type="button" className={mode === 'experiment' ? 'selected' : ''} aria-pressed={mode === 'experiment'} onClick={() => changeMode('experiment')}><Icon name="flasks" size={20}/> ทดลองการทอย</button>
+        <button type="button" className={mode === 'dashboard' ? 'selected' : ''} aria-pressed={mode === 'dashboard'} onClick={() => changeMode('dashboard')}><Icon name="trophy" size={20}/> สรุปผลการแข่ง{raceHistory.length > 0 && <span className="mode-badge">{formatNumber(raceHistory.length)}</span>}</button>
       </nav>
       {mode === 'race' ? <div className="activity-grid race-layout">
         <RaceTrack race={race} predicted={prediction} auto={auto} onInspect={openDetail} onFinishChange={finish => { if (!predictionLocked) setRace(createRace(finish)) }}/>
@@ -160,7 +187,7 @@ export default function App() {
             <button className="text-button reset-button" type="button" onClick={resetRace}><Icon name="reset" size={15}/> เริ่มการแข่งขันใหม่</button>
           </section>
         </aside>
-      </div> : <div className="activity-grid experiment-layout">
+      </div> : mode === 'experiment' ? <div className="activity-grid experiment-layout">
         <div className="data-column"><DistributionChart experiment={experiment} revealed={experimentTheory} onInspect={openDetail}/><FrequencyTable experiment={experiment} revealed={experimentTheory} onInspect={openDetail}/></div>
         <aside className="sidebar" aria-label="ควบคุมการทดลอง">
           <section className="panel experiment-controls"><div className="panel-heading"><div className="heading-with-icon"><span className="icon-tile peach"><Icon name="flasks"/></span><h2>ทดลองการทอย</h2></div></div>
@@ -176,9 +203,9 @@ export default function App() {
             <button type="button" className="outline-button" disabled={!experiment.total} aria-pressed={experimentTheory} onClick={() => setExperimentTheory(!experimentTheory)}><Icon name={experiment.total ? 'book' : 'lock'} size={16}/>{experimentTheory ? 'ซ่อนเฉลย' : 'เฉลยแนวคิด'}</button>
           </section>
         </aside>
-      </div>}
-      <ConceptPanel showDistribution={mode === 'race'} rolled={mode === 'race' ? race.total > 0 : experiment.total > 0} revealed={mode === 'race' ? raceTheory : experimentTheory}
-        onToggle={() => mode === 'race' ? setRaceTheory(!raceTheory) : setExperimentTheory(!experimentTheory)} onInspect={openDetail}/>
+      </div> : <RaceDashboard history={raceHistory} onInspect={openDetail} onClear={() => setRaceHistory([])} onGoToRace={() => changeMode('race')}/>}
+      {mode !== 'dashboard' && <ConceptPanel showDistribution={mode === 'race'} rolled={mode === 'race' ? race.total > 0 : experiment.total > 0} revealed={mode === 'race' ? raceTheory : experimentTheory}
+        onToggle={() => mode === 'race' ? setRaceTheory(!raceTheory) : setExperimentTheory(!experimentTheory)} onInspect={openDetail}/>}
     </main>
     <footer className="site-footer"><span><Logo/><b lang="en">StatLab</b></span><span>คณิตศาสตร์ ม.6 · ตัวแปรสุ่มแบบไม่ต่อเนื่อง</span></footer>
     {detail === 'help' && <Help onClose={() => setDetail(null)}/>}

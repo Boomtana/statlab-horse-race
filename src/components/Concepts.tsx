@@ -1,29 +1,31 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { getOutcomePairs, getTheoreticalProbability, HORSES, OUTCOME_COUNT } from '../lib/probability'
 import { HorseNumber, HorseSprite } from './RaceTrack'
 import { Icon } from './Icon'
 
 const questions = [
-  ['ทำไมม้า 1 ไม่เดิน?', 'ลูกเต๋าแต่ละลูกมีแต้มต่ำสุด 1 ผลรวมต่ำสุดจึงเป็น 1 + 1 = 2 ไม่มีคู่แต้มใดให้ผลรวม 1'],
-  ['ทำไมม้า 7 เดินบ่อยกว่าม้า 12?', 'ผลรวม 7 เกิดได้ 6 คู่ ส่วนผลรวม 12 เกิดได้เพียงคู่ (6, 6) ม้า 7 จึงมีโอกาสเดินต่อการทอยหนึ่งครั้งมากกว่าม้า 12 ถึง 6 เท่า แต่ในรอบสั้น ๆ ม้า 12 ก็อาจเดินบ่อยกว่าได้'],
+  ['ทำไมม้า 1 ไม่เดิน?', 'ลูกเต๋าแต่ละลูกมีแต้มต่ำสุด 1 ผลรวมแต้มต่ำสุดจากลูกเต๋า 2 ลูก คือ 1 + 1 = 2 จึงไม่มีคู่แต้มใดให้ผลรวม 1'],
+  ['ทำไมม้า 7 เดินบ่อยกว่าม้า 12?', 'ผลรวม 7 เกิดได้ 6 คู่ ได้แก่ (1, 6) (6, 1) (2, 5) (5, 2) (3, 4) (4, 3) และผลรวม 12 เกิดได้เพียงคู่ (6, 6) ม้าหมายเลข 7 จึงมีโอกาสเดินต่อการทอยหนึ่งครั้งมากกว่าม้า 12'],
   ['เมื่อเพิ่มจำนวนครั้งที่ทอย ความถี่สัมพัทธ์เปลี่ยนอย่างไร?', 'เมื่อทอยมากขึ้น ความถี่สัมพัทธ์ของแต่ละผลรวมมีแนวโน้มเข้าใกล้ความน่าจะเป็นทางทฤษฎี ระยะห่างยังเพิ่มขึ้นหรือลดลงได้ในการทอยแต่ละครั้ง'],
 ]
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
-    const dialog = ref.current!
+    const dialog = ref.current
+    if (!dialog) return
     const previousFocus = document.activeElement
-    dialog.showModal()
+    if (!dialog.open) dialog.showModal()
     return () => {
-      dialog.close()
+      if (dialog.open) dialog.close()
       if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
     }
   }, [])
-  return <dialog ref={ref} className="modal" aria-labelledby="dialog-title"
+  return <dialog ref={ref} className="modal" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose() }}
     onClick={event => { if (event.target === event.currentTarget) onClose() }}>
-    <div className="modal-inner"><div className="modal-heading"><h2 id="dialog-title">{title}</h2>
+    <div className="modal-inner"><div className="modal-heading"><h2 id={titleId}>{title}</h2>
       <button type="button" className="square-button" aria-label="ปิดหน้าต่าง" autoFocus onClick={onClose}><Icon name="close"/></button></div>
       {children}
     </div>
@@ -65,7 +67,7 @@ export function ConceptPanel({ rolled, revealed, showDistribution, onToggle, onI
       </button>}
     </div>
     <div className="questions">{questions.map(([q, answer], i) => <div key={q}><span className="q-number">{i + 1}</span><div><h3>{q}</h3>{revealed && <p>{answer}</p>}</div></div>)}</div>
-    <div className="theory-section" id="theory-section" hidden={!revealed}>
+    <div className="theory-section" id="theory-section" hidden={!revealed || !showDistribution}>
       {revealed && showDistribution && <><h3>การแจกแจงความน่าจะเป็นของ X</h3><p>คู่แต้มแบบมีลำดับทั้ง 36 คู่มีโอกาสเท่ากัน จึงหา P(X = x) ได้จากจำนวนคู่ที่ให้ผลรวม x หารด้วย 36</p>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="ตารางการแจกแจงความน่าจะเป็น"><table>
           <thead><tr><th scope="col">ผลรวม x</th><th scope="col">จำนวนคู่</th><th scope="col">เศษส่วน</th><th scope="col">ทศนิยม (4 ตำแหน่ง)</th></tr></thead>
