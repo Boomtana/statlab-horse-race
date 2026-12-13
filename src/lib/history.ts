@@ -1,5 +1,14 @@
 import { HORSES } from './probability.ts'
 
+export const REFLECTION_QUESTIONS = [
+  { id: 'Q1', prompt: 'ทำไมม้า 1 ไม่เดิน?' },
+  { id: 'Q2', prompt: 'ทำไมม้า 7 เดินบ่อยกว่าม้า 12?' },
+  { id: 'Q3', prompt: 'เมื่อเพิ่มจำนวนครั้งที่ทอย ความถี่สัมพัทธ์เปลี่ยนอย่างไร?' },
+] as const
+
+export type QuestionId = (typeof REFLECTION_QUESTIONS)[number]['id']
+export type ReflectionAnswers = Partial<Record<QuestionId, string>>
+
 export interface RaceRoundRecord {
   readonly round: number
   readonly predicted: number
@@ -78,17 +87,30 @@ function escapeCsvCell(value: string | number): string {
   return text
 }
 
-export function buildHistoryCsv(history: readonly RaceRoundRecord[]): string {
+export function buildHistoryCsv(
+  history: readonly RaceRoundRecord[],
+  studentId: string,
+  answers: ReflectionAnswers,
+): string {
+  const id = studentId.trim()
+  if (!id) throw new Error('กรุณากรอกเลขประจำตัวนักเรียนก่อนส่งออก CSV')
+
   const headers = [
+    'เลขประจำตัวนักเรียน',
+    'ประเภทข้อมูล',
     'รอบที่',
-    'ม้าที่เลือกทาย',
+    'ม้าที่ทาย',
     'ม้าที่ชนะ',
     'ผลการทาย',
     'จำนวนครั้งที่ทอย',
     'ระยะเส้นชัย (ช่อง)',
-    'เหตุผลที่เลือก',
+    'เหตุผลก่อนแข่ง',
+    'คำถามชวนคิด',
+    'คำตอบนักเรียน',
   ]
   const rows = history.map(item => [
+    id,
+    'ผลการแข่ง',
     item.round,
     item.predicted,
     item.winner,
@@ -96,7 +118,15 @@ export function buildHistoryCsv(history: readonly RaceRoundRecord[]): string {
     item.rolls,
     item.finish,
     item.reason,
+    '',
+    '',
   ])
+  for (const question of REFLECTION_QUESTIONS) {
+    const answer = answers[question.id]
+    if (answer?.trim()) {
+      rows.push([id, 'คำตอบชวนคิด', '', '', '', '', '', '', '', question.id, answer])
+    }
+  }
   const lines = [headers, ...rows].map(row => row.map(escapeCsvCell).join(','))
   return '\uFEFF' + lines.join('\r\n') + '\r\n'
 }

@@ -1,17 +1,24 @@
+import { useState } from 'react'
 import { formatNumber, formatPercent } from '../lib/format'
-import { buildHistoryCsv, summarizeRaceHistory, type RaceRoundRecord } from '../lib/history'
+import {
+  buildHistoryCsv, REFLECTION_QUESTIONS, summarizeRaceHistory,
+  type QuestionId, type RaceRoundRecord, type ReflectionAnswers,
+} from '../lib/history'
 import { Icon } from './Icon'
 import { HorseNumber } from './RaceTrack'
 
 interface RaceDashboardProps {
   history: readonly RaceRoundRecord[]
-  onInspect: (horse: number) => void
+  studentId: string
+  answers: ReflectionAnswers
+  onStudentIdChange: (value: string) => void
+  onAnswerChange: (id: QuestionId, value: string) => void
+  onInspect?: (horse: number) => void
   onClear: () => void
   onGoToRace: () => void
 }
 
-function downloadCsv(history: readonly RaceRoundRecord[]) {
-  const csv = buildHistoryCsv(history)
+function downloadCsv(csv: string) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -23,8 +30,13 @@ function downloadCsv(history: readonly RaceRoundRecord[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function RaceDashboard({ history, onInspect, onClear, onGoToRace }: RaceDashboardProps) {
+export function RaceDashboard({
+  history, studentId, answers, onStudentIdChange, onAnswerChange, onInspect, onClear, onGoToRace,
+}: RaceDashboardProps) {
   const summary = summarizeRaceHistory(history)
+  const [attemptedExport, setAttemptedExport] = useState(false)
+  const missingStudentId = attemptedExport && !studentId.trim()
+  const hasData = history.length > 0 || Object.values(answers).some(answer => answer.trim().length > 0)
 
   return <div className="dashboard">
     <section className="summary-grid" aria-label="สรุปภาพรวมการแข่งขัน">
@@ -53,9 +65,7 @@ export function RaceDashboard({ history, onInspect, onClear, onGoToRace }: RaceD
         </div>
         <div className="summary-value top-winners" data-testid="dashboard-top-winners">
           {summary.topWinners.length > 0 ? summary.topWinners.map(horse => (
-            <button key={horse} type="button" className="table-horse" onClick={() => onInspect(horse)} aria-label={`ดูคู่แต้มของม้า ${horse}`}>
-              <HorseNumber horse={horse}/>
-            </button>
+            <HorseNumber key={horse} horse={horse} onInspect={onInspect}/>
           )) : <strong>–</strong>}
         </div>
         <p className="summary-sub">
@@ -72,19 +82,14 @@ export function RaceDashboard({ history, onInspect, onClear, onGoToRace }: RaceD
           <span className="icon-tile neutral"><Icon name="table"/></span>
           <h2 id="dashboard-history-title">บันทึกผลการแข่งแต่ละรอบ</h2>
         </div>
-        <div className="dashboard-actions">
-          <button type="button" className="outline-button export-button" disabled={history.length === 0} onClick={() => downloadCsv(history)}>
-            <Icon name="download" size={16}/> ส่งออก CSV
-          </button>
-          <button type="button" className="text-button clear-history-button" disabled={history.length === 0} onClick={onClear}>
-            <Icon name="reset" size={15}/> ล้างประวัติ
-          </button>
-        </div>
+        <button type="button" className="text-button clear-history-button" disabled={history.length === 0} onClick={onClear}>
+          <Icon name="reset" size={15}/> ล้างประวัติ
+        </button>
       </div>
 
       {history.length === 0 ? (
         <div className="dashboard-empty">
-          <p>ยังไม่มีประวัติการแข่งขัน ลองเลือกม้า เขียนเหตุผล และแข่งให้จบอย่างน้อย 1 รอบ แล้วกลับมาดูผลสรุปและคำตอบของแต่ละรอบที่นี่</p>
+          <p>เลือกม้า เขียนเหตุผล และแข่งให้จบหนึ่งรอบ ผลการแข่งขันจะปรากฏที่นี่</p>
           <button type="button" className="primary-button" onClick={onGoToRace}>
             <Icon name="flag" size={18}/> ไปหน้าแข่งม้า
           </button>
@@ -106,15 +111,11 @@ export function RaceDashboard({ history, onInspect, onClear, onGoToRace }: RaceD
                 <tr key={item.round}>
                   <td><strong>{formatNumber(item.round)}</strong></td>
                   <td>
-                    <button type="button" className="table-horse" onClick={() => onInspect(item.predicted)} aria-label={`ดูคู่แต้มของม้าที่เลือก หมายเลข ${item.predicted}`}>
-                      <HorseNumber horse={item.predicted}/>
-                    </button>
+                    <HorseNumber horse={item.predicted} onInspect={onInspect} label={`ดูคู่แต้มของม้าที่เลือก หมายเลข ${item.predicted}`}/>
                   </td>
                   <td>
                     <div className="winner-cell">
-                      <button type="button" className="table-horse" onClick={() => onInspect(item.winner)} aria-label={`ดูคู่แต้มของม้าที่ชนะ หมายเลข ${item.winner}`}>
-                        <HorseNumber horse={item.winner}/>
-                      </button>
+                      <HorseNumber horse={item.winner} onInspect={onInspect} label={`ดูคู่แต้มของม้าที่ชนะ หมายเลข ${item.winner}`}/>
                       <span className={'result-badge ' + (item.correct ? 'is-correct' : 'is-miss')}>
                         {item.correct ? 'ทายถูก' : 'ทายไม่ถูก'}
                       </span>
@@ -132,5 +133,43 @@ export function RaceDashboard({ history, onInspect, onClear, onGoToRace }: RaceD
         </div>
       )}
     </section>
+
+    <form className="panel reflection-panel" aria-labelledby="reflection-title" onSubmit={event => {
+      event.preventDefault()
+      if (hasData) downloadCsv(buildHistoryCsv(history, studentId, answers))
+    }}>
+      <div className="panel-heading">
+        <div className="heading-with-icon">
+          <span className="icon-tile yellow"><Icon name="bulb"/></span>
+          <h2 id="reflection-title">คำถามชวนคิดหลังแข่ง</h2>
+        </div>
+      </div>
+      <div className="reflection-questions">
+        {REFLECTION_QUESTIONS.map(({ id, prompt }) => (
+          <label key={id} className="reflection-question">
+            <span><strong>{id}</strong> {prompt}</span>
+            <textarea id={`answer-${id}`} rows={3} value={answers[id] ?? ''}
+              onChange={event => onAnswerChange(id, event.target.value)}/>
+          </label>
+        ))}
+      </div>
+      <div className="export-controls">
+        <div className="field">
+          <label htmlFor="student-id">เลขประจำตัวนักเรียน</label>
+          <input id="student-id" type="text" inputMode="numeric" autoComplete="off" required
+            pattern={'.*\\S.*'} value={studentId} onChange={event => onStudentIdChange(event.target.value)}
+            aria-invalid={missingStudentId || undefined} aria-describedby={missingStudentId ? 'student-id-error' : undefined}
+            onInvalid={event => {
+              event.preventDefault()
+              setAttemptedExport(true)
+              event.currentTarget.focus()
+            }}/>
+          {missingStudentId && <p id="student-id-error" role="alert">กรุณากรอกเลขประจำตัวนักเรียนก่อนส่งออก CSV</p>}
+        </div>
+        <button type="submit" className="outline-button export-button" disabled={!hasData}>
+          <Icon name="download" size={16}/> ส่งออก CSV
+        </button>
+      </div>
+    </form>
   </div>
 }

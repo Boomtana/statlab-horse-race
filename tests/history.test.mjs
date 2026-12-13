@@ -60,7 +60,9 @@ test('summarizeRaceHistory handles empty history, single top winner, and ties', 
   assert.equal(single.winCounts[5], 1)
 })
 
-test('buildHistoryCsv includes UTF-8 BOM, Thai labels, proper escaping, and formula protection', () => {
+const csvHeader = '\uFEFFเลขประจำตัวนักเรียน,ประเภทข้อมูล,รอบที่,ม้าที่ทาย,ม้าที่ชนะ,ผลการทาย,จำนวนครั้งที่ทอย,ระยะเส้นชัย (ช่อง),เหตุผลก่อนแข่ง,คำถามชวนคิด,คำตอบนักเรียน'
+
+test('CSV for 00123 includes two races followed by three answers in question order', () => {
   let history = appendRaceRound([], {
     predicted: 7,
     winner: 7,
@@ -76,8 +78,24 @@ test('buildHistoryCsv includes UTF-8 BOM, Thai labels, proper escaping, and form
     reason: '=SUM(A1:A2)',
   })
 
-  const csv = buildHistoryCsv(history)
-  assert.ok(csv.startsWith('\uFEFFรอบที่,ม้าที่เลือกทาย,ม้าที่ชนะ,ผลการทาย,จำนวนครั้งที่ทอย,ระยะเส้นชัย (ช่อง),เหตุผลที่เลือก\r\n'))
-  assert.ok(csv.includes('1,7,7,ทายถูก,32,10,"ออกบ่อย, เช่น ""1+6""\nและ 2+5"\r\n'))
-  assert.ok(csv.includes("2,2,8,ทายไม่ถูก,27,5,'=SUM(A1:A2)\r\n"))
+  const csv = buildHistoryCsv(history, '00123', {
+    Q3: 'เข้าใกล้ค่าทฤษฎี',
+    Q1: 'ต่ำสุดคือ "2",\nจึงไม่เดิน',
+    Q2: '+มีหลายคู่แต้ม',
+  })
+  assert.equal(csv, [
+    csvHeader,
+    '00123,ผลการแข่ง,1,7,7,ทายถูก,32,10,"ออกบ่อย, เช่น ""1+6""\nและ 2+5",,',
+    "00123,ผลการแข่ง,2,2,8,ทายไม่ถูก,27,5,'=SUM(A1:A2),,",
+    '00123,คำตอบชวนคิด,,,,,,,,Q1,"ต่ำสุดคือ ""2"",\nจึงไม่เดิน"',
+    "00123,คำตอบชวนคิด,,,,,,,,Q2,'+มีหลายคู่แต้ม",
+    '00123,คำตอบชวนคิด,,,,,,,,Q3,เข้าใกล้ค่าทฤษฎี',
+    '',
+  ].join('\r\n'))
+})
+
+test('CSV omits unanswered questions and accepts answers without race records', () => {
+  const csv = buildHistoryCsv([], ' 00123 ', { Q2: 'จากผลที่จดไว้', Q3: '  \n ' })
+  assert.equal(csv, csvHeader + '\r\n00123,คำตอบชวนคิด,,,,,,,,Q2,จากผลที่จดไว้\r\n')
+  assert.throws(() => buildHistoryCsv([], '   ', { Q1: 'ทดสอบ' }), /เลขประจำตัวนักเรียน/)
 })

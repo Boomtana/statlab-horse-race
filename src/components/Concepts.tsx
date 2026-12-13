@@ -1,13 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getOutcomePairs, getTheoreticalProbability, HORSES, OUTCOME_COUNT } from '../lib/probability'
 import { HorseNumber, HorseSprite } from './RaceTrack'
 import { Icon } from './Icon'
-
-const questions = [
-  ['ทำไมม้า 1 ไม่เดิน?', 'ลูกเต๋าแต่ละลูกมีแต้มต่ำสุด 1 ผลรวมแต้มต่ำสุดจากลูกเต๋า 2 ลูก คือ 1 + 1 = 2 จึงไม่มีคู่แต้มใดให้ผลรวม 1'],
-  ['ทำไมม้า 7 เดินบ่อยกว่าม้า 12?', 'ผลรวม 7 เกิดได้ 6 คู่ ได้แก่ (1, 6) (6, 1) (2, 5) (5, 2) (3, 4) (4, 3) และผลรวม 12 เกิดได้เพียงคู่ (6, 6) ม้าหมายเลข 7 จึงมีโอกาสเดินต่อการทอยหนึ่งครั้งมากกว่าม้า 12'],
-  ['เมื่อเพิ่มจำนวนครั้งที่ทอย ความถี่สัมพัทธ์เปลี่ยนอย่างไร?', 'เมื่อทอยมากขึ้น ความถี่สัมพัทธ์ของแต่ละผลรวมมีแนวโน้มเข้าใกล้ความน่าจะเป็นทางทฤษฎี ระยะห่างยังเพิ่มขึ้นหรือลดลงได้ในการทอยแต่ละครั้ง'],
-]
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -52,30 +46,60 @@ export function Help({ onClose }: { onClose: () => void }) {
     <h3><Icon name="flag"/> แข่งม้า</h3>
     <ol className="help-list"><li>เลือกม้าที่คิดว่าจะชนะ แล้วเขียนเหตุผลสั้น ๆ</li><li>กำหนดเส้นชัย 5–30 ช่องก่อนเริ่ม หรือใช้ระยะเริ่มต้น 10 ช่อง</li><li>ทอยเองหรือเปิดแข่งอัตโนมัติ ม้าหมายเลขเท่ากับผลรวมเดิน 1 ช่อง ตัวแรกที่ถึงเส้นชัยจะชนะ</li></ol>
     <h3><Icon name="flasks"/> ทดลองการทอย</h3>
-    <p>ลองทอย 1 ครั้ง แล้วเพิ่มเป็น 10, 100 หรือ 1,000 ครั้งต่อชุด เปรียบเทียบกราฟของแต่ละชุดกับทฤษฎีโดยกด “เฉลยแนวคิด” หลังทอย</p>
-    <p className="help-note">แตะลู่ม้าหรือผลรวมในกราฟเพื่อดูคู่แต้ม สลับโหมดได้โดยเก็บผลเดิมไว้ การแข่งอัตโนมัติจะพักเมื่อออกจากสนาม</p>
+    <p>ลองทอย 1 ครั้ง แล้วเพิ่มเป็น 10, 100 หรือ 1,000 ครั้งต่อชุด สังเกตว่ากราฟเปลี่ยนไปอย่างไร กด “เฉลยแนวคิด” เมื่อต้องการเทียบกับทฤษฎีและสำรวจคู่แต้ม</p>
+    <h3><Icon name="trophy"/> สรุปผลการแข่ง</h3>
+    <p>ดูคำทายและผลแต่ละรอบ ตอบคำถามชวนคิด แล้วกรอกเลขประจำตัวนักเรียนเพื่อส่งออกผลและคำตอบในไฟล์ CSV เดียว</p>
+    <p className="help-note">สลับโหมดได้โดยเก็บผลเดิมไว้ การแข่งอัตโนมัติจะพักเมื่อออกจากสนาม</p>
   </Modal>
 }
 
-export function ConceptPanel({ rolled, revealed, showDistribution, onToggle, onInspect }: {
-  rolled: boolean; revealed: boolean; showDistribution: boolean; onToggle: () => void; onInspect: (horse: number) => void
+const dieFaces = [1, 2, 3, 4, 5, 6] as const
+
+function RaceTheoryViews({ onInspect }: { onInspect: (horse: number) => void }) {
+  const [view, setView] = useState<'distribution' | 'sample-space'>('distribution')
+
+  return <>
+    <div className="theory-view-options" role="group" aria-label="เลือกมุมมองทฤษฎี">
+      <button type="button" className="outline-button" aria-pressed={view === 'distribution'} onClick={() => setView('distribution')}>
+        ตารางความน่าจะเป็น
+      </button>
+      <button type="button" className="outline-button" aria-pressed={view === 'sample-space'} onClick={() => setView('sample-space')}>
+        ปริภูมิตัวอย่าง
+      </button>
+    </div>
+    {view === 'distribution' ? <>
+      <h3>การแจกแจงความน่าจะเป็นของ X</h3>
+      <p>คู่แต้มแบบมีลำดับทั้ง 36 คู่มีโอกาสเท่ากัน จึงหา P(X = x) ได้จากจำนวนคู่ที่ให้ผลรวม x หารด้วย 36</p>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="ตารางการแจกแจงความน่าจะเป็น"><table>
+        <thead><tr><th scope="col">ผลรวม x</th><th scope="col">จำนวนคู่</th><th scope="col">เศษส่วน</th><th scope="col">ทศนิยม (4 ตำแหน่ง)</th></tr></thead>
+        <tbody>{HORSES.map(horse => <tr key={horse}><th scope="row"><HorseNumber horse={horse} onInspect={onInspect} label={`สำรวจคู่แต้มของผลรวม ${horse}`}/></th>
+          <td>{getOutcomePairs(horse).length}</td><td>{getOutcomePairs(horse).length}/36</td><td>{getTheoreticalProbability(horse).toFixed(4)}</td></tr>)}</tbody>
+        <tfoot><tr><th scope="row">รวม</th><td>36</td><td>36/36</td><td>1.0000</td></tr></tfoot>
+      </table></div>
+    </> : <>
+      <h3>ปริภูมิตัวอย่าง (Sample Space)</h3>
+      <p>ผลลัพธ์ทั้ง {OUTCOME_COUNT} แบบเขียนเป็น (แต้มลูกที่ 1, แต้มลูกที่ 2) โดยแต่ละแถวมีแต้มลูกที่ 1 เท่ากัน</p>
+      <div className="table-scroll sample-space" tabIndex={0} role="region" aria-label="คู่แต้มของลูกเต๋าสองลูก">
+        <ul>{dieFaces.map(first => (
+          <li key={first}>{dieFaces.map(second => `(${first}, ${second})`).join(', ')}</li>
+        ))}</ul>
+      </div>
+    </>}
+  </>
+}
+
+export function ConceptPanel({ rolled, revealed, onToggle, onInspect }: {
+  rolled: boolean; revealed: boolean; onToggle: () => void; onInspect: (horse: number) => void
 }) {
   return <section className="panel concepts" aria-labelledby="concept-title">
-    <div className="concept-header"><div className="heading-with-icon"><span className="icon-tile yellow"><Icon name="bulb"/></span><h2 id="concept-title">คำถามชวนคิด</h2></div>
-      {showDistribution && <button className="outline-button reveal" type="button" disabled={!rolled} onClick={onToggle} aria-expanded={revealed} aria-controls="theory-section" title={!rolled ? 'ลองทอยอย่างน้อย 1 ครั้งในโหมดนี้ก่อน' : undefined}>
+    <div className="concept-header"><div className="heading-with-icon"><span className="icon-tile yellow"><Icon name="book"/></span><h2 id="concept-title">เทียบกับทฤษฎี</h2></div>
+      <button className="outline-button reveal" type="button" disabled={!rolled} onClick={onToggle} aria-expanded={revealed} aria-controls="theory-section" title={!rolled ? 'ลองทอยอย่างน้อย 1 ครั้งในโหมดนี้ก่อน' : undefined}>
         <Icon name={!rolled ? 'lock' : 'book'} size={16}/>{revealed ? 'ซ่อนเฉลย' : 'เฉลยแนวคิด'}
-      </button>}
+      </button>
     </div>
-    <div className="questions">{questions.map(([q, answer], i) => <div key={q}><span className="q-number">{i + 1}</span><div><h3>{q}</h3>{revealed && <p>{answer}</p>}</div></div>)}</div>
-    <div className="theory-section" id="theory-section" hidden={!revealed || !showDistribution}>
-      {revealed && showDistribution && <><h3>การแจกแจงความน่าจะเป็นของ X</h3><p>คู่แต้มแบบมีลำดับทั้ง 36 คู่มีโอกาสเท่ากัน จึงหา P(X = x) ได้จากจำนวนคู่ที่ให้ผลรวม x หารด้วย 36</p>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="ตารางการแจกแจงความน่าจะเป็น"><table>
-          <thead><tr><th scope="col">ผลรวม x</th><th scope="col">จำนวนคู่</th><th scope="col">เศษส่วน</th><th scope="col">ทศนิยม (4 ตำแหน่ง)</th></tr></thead>
-          <tbody>{HORSES.map(horse => <tr key={horse}><th scope="row"><button type="button" className="table-horse" onClick={() => onInspect(horse)} aria-label={`สำรวจคู่แต้มของผลรวม ${horse}`}><HorseNumber horse={horse}/></button></th>
-            <td>{getOutcomePairs(horse).length}</td><td>{getOutcomePairs(horse).length}/36</td><td>{getTheoreticalProbability(horse).toFixed(4)}</td></tr>)}</tbody>
-          <tfoot><tr><th scope="row">รวม</th><td>36</td><td>36/36</td><td>1.0000</td></tr></tfoot>
-        </table></div></>}
+    <div className="theory-section" id="theory-section" hidden={!revealed}>
+      {revealed && <RaceTheoryViews onInspect={onInspect}/>}
     </div>
-    <p className="concept-footnote"><Icon name="help" size={17}/>{rolled ? 'P(X = x) บอกโอกาสที่ผลรวม x จะออกในการทอยหนึ่งครั้ง ส่วนโอกาสที่ม้า x จะชนะการแข่งขันขึ้นอยู่กับผลการทอยหลายครั้งและระยะเส้นชัย' : 'ลองทอยอย่างน้อย 1 ครั้งในโหมดนี้ เพื่อเปิดเฉลยแนวคิดและตารางความน่าจะเป็น'}</p>
+    <p className="concept-footnote"><Icon name="help" size={17}/>{revealed ? 'P(X = x) บอกโอกาสที่ผลรวม x จะออกในการทอยหนึ่งครั้ง ส่วนโอกาสที่ม้า x จะชนะการแข่งขันขึ้นอยู่กับผลการทอยหลายครั้งและระยะเส้นชัย' : 'ทอยอย่างน้อย 1 ครั้ง แล้วกด “เฉลยแนวคิด” เพื่อสำรวจผลที่เป็นไปได้ของลูกเต๋าสองลูก'}</p>
   </section>
 }

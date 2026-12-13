@@ -28,8 +28,8 @@ export function DistributionChart({ experiment, revealed, onInspect }: ChartProp
         <div className="chart-axis" aria-hidden="true">{[4, 3, 2, 1, 0].map(n => <span key={n}>{n * step}%</span>)}</div>
         <div className="chart-plot">
           <div className="chart-grid" aria-hidden="true">{[0, 1, 2, 3, 4].map(n => <i key={n}/>)}</div>
-          {data.map(({ horse, empirical, theory }) => <button type="button" className="bar-column" key={horse} onClick={() => onInspect(horse)}
-            aria-label={`ผลรวม ${horse} ${total ? `ความถี่สัมพัทธ์ ${formatPercent(empirical)}` : 'ยังไม่มีข้อมูลการทดลอง'}${revealed ? ` ทฤษฎี ${formatPercent(theory)}` : ''} ดูคู่แต้ม`}>
+          {data.map(({ horse, empirical, theory }) => <button type="button" className="bar-column" key={horse} disabled={!revealed} onClick={() => onInspect(horse)}
+            aria-label={`ผลรวม ${horse} ${total ? `ความถี่สัมพัทธ์ ${formatPercent(empirical)}` : 'ยังไม่มีข้อมูลการทดลอง'}${revealed ? ` ทฤษฎี ${formatPercent(theory)} ดูคู่แต้ม` : ''}`}>
             <span className="bar-group"><i className="bar-sample" style={{ height: `${empirical * 10000 / top}%` }}/>
               {revealed && <i className="bar-theory" style={{ height: `${theory * 10000 / top}%` }}/>}</span>
             <b>{horse}</b>
@@ -66,7 +66,7 @@ export function FrequencyTable({ experiment: { counts, total }, revealed, onInsp
         <tbody>{rows.map(({ horse, count, empirical, pairs, theory, diff }) => {
           const formattedDiff = total ? formatDifference(diff) : null
           return <tr key={horse}>
-            <th scope="row"><button type="button" className="table-horse" onClick={() => onInspect(horse)} aria-label={`ดูคู่แต้มของม้า ${horse}`}><HorseNumber horse={horse}/></button></th>
+            <th scope="row"><HorseNumber horse={horse} onInspect={revealed ? onInspect : undefined}/></th>
             <td>{formatNumber(count)}</td><td>{total ? empirical.toFixed(4) : '–'}</td>
             {revealed && <>
               <td>{pairs}/{OUTCOME_COUNT} <span className="theory-decimal">({theory.toFixed(4)})</span></td>

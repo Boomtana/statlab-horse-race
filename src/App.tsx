@@ -7,7 +7,7 @@ import { RaceDashboard } from './components/RaceDashboard'
 import { RaceTrack } from './components/RaceTrack'
 import { rollTwoDice } from './lib/dice'
 import { formatNumber } from './lib/format'
-import { appendRaceRound, type RaceRoundRecord } from './lib/history'
+import { appendRaceRound, type RaceRoundRecord, type ReflectionAnswers } from './lib/history'
 import { HORSES } from './lib/probability'
 import { applyExperimentRolls, applyRollToRace, createExperiment, createRace } from './lib/simulation'
 
@@ -20,6 +20,8 @@ export default function App() {
   const [race, setRace] = useState(() => createRace())
   const [raceId, setRaceId] = useState(1)
   const [raceHistory, setRaceHistory] = useState<readonly RaceRoundRecord[]>([])
+  const [studentId, setStudentId] = useState('')
+  const [answers, setAnswers] = useState<ReflectionAnswers>({})
   const [experiment, setExperiment] = useState(createExperiment)
   const [prediction, setPrediction] = useState<number | null>(null)
   const [reason, setReason] = useState('')
@@ -143,6 +145,8 @@ export default function App() {
   }
 
   function openDetail(value: number | 'help') {
+    const revealed = mode === 'experiment' ? experimentTheory : raceTheory
+    if (typeof value === 'number' && !revealed) return
     stopAuto()
     setDetail(value)
   }
@@ -170,7 +174,7 @@ export default function App() {
         <button type="button" className={mode === 'dashboard' ? 'selected' : ''} aria-pressed={mode === 'dashboard'} onClick={() => changeMode('dashboard')}><Icon name="trophy" size={20}/> สรุปผลการแข่ง{raceHistory.length > 0 && <span className="mode-badge">{formatNumber(raceHistory.length)}</span>}</button>
       </nav>
       {mode === 'race' ? <div className="activity-grid race-layout">
-        <RaceTrack race={race} predicted={prediction} auto={auto} onInspect={openDetail} onFinishChange={finish => { if (!predictionLocked) setRace(createRace(finish)) }}/>
+        <RaceTrack race={race} predicted={prediction} auto={auto} onInspect={raceTheory ? openDetail : undefined} onFinishChange={finish => { if (!predictionLocked) setRace(createRace(finish)) }}/>
         <aside className="sidebar" aria-label="ทำนายและควบคุมการแข่งขัน">
           <section className="panel prediction"><div className="panel-heading"><div className="heading-with-icon"><span className="icon-tile peach"><Icon name="target"/></span><h2>ทายผลก่อนแข่ง</h2></div></div>
             <div className="field"><label htmlFor="pick">ม้าที่คิดว่าจะชนะ</label><div className="select-wrap"><select id="pick" value={prediction ?? ''} disabled={predictionLocked} onChange={event => setPrediction(event.target.value ? Number(event.target.value) : null)}>
@@ -203,9 +207,11 @@ export default function App() {
             <button type="button" className="outline-button" disabled={!experiment.total} aria-pressed={experimentTheory} onClick={() => setExperimentTheory(!experimentTheory)}><Icon name={experiment.total ? 'book' : 'lock'} size={16}/>{experimentTheory ? 'ซ่อนเฉลย' : 'เฉลยแนวคิด'}</button>
           </section>
         </aside>
-      </div> : <RaceDashboard history={raceHistory} onInspect={openDetail} onClear={() => setRaceHistory([])} onGoToRace={() => changeMode('race')}/>}
-      {mode !== 'dashboard' && <ConceptPanel showDistribution={mode === 'race'} rolled={mode === 'race' ? race.total > 0 : experiment.total > 0} revealed={mode === 'race' ? raceTheory : experimentTheory}
-        onToggle={() => mode === 'race' ? setRaceTheory(!raceTheory) : setExperimentTheory(!experimentTheory)} onInspect={openDetail}/>}
+      </div> : <RaceDashboard history={raceHistory} studentId={studentId} answers={answers}
+        onStudentIdChange={setStudentId} onAnswerChange={(id, value) => setAnswers(previous => ({ ...previous, [id]: value }))}
+        onInspect={raceTheory ? openDetail : undefined} onClear={() => setRaceHistory([])} onGoToRace={() => changeMode('race')}/>}
+      {mode === 'race' && <ConceptPanel rolled={race.total > 0} revealed={raceTheory}
+        onToggle={() => setRaceTheory(!raceTheory)} onInspect={openDetail}/>}
     </main>
     <footer className="site-footer"><span><Logo/><b lang="en">StatLab</b></span><span>คณิตศาสตร์ ม.6 · ตัวแปรสุ่มแบบไม่ต่อเนื่อง</span></footer>
     {detail === 'help' && <Help onClose={() => setDetail(null)}/>}
