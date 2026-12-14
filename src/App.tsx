@@ -213,7 +213,7 @@ export default function App() {
       {mode === 'race' && <ConceptPanel rolled={race.total > 0} revealed={raceTheory}
         onToggle={() => setRaceTheory(!raceTheory)} onInspect={openDetail}/>}
     </main>
-    <footer className="site-footer"><span><Logo/><b lang="en">StatLab</b></span><span>คณิตศาสตร์ ม.6 · ตัวแปรสุ่มแบบไม่ต่อเนื่อง</span></footer>
+    <footer className="site-footer"><span><Logo/><b lang="en">StatLab</b></span><span className="footer-author">จัดทำโดย คุณครูธนกร  กลางประพันธ์ (ครูโรงเรียนศรีธาตุพิทยาคม)</span><span>คณิตศาสตร์ ม.6 · ตัวแปรสุ่มแบบไม่ต่อเนื่อง</span></footer>
     {detail === 'help' && <Help onClose={() => setDetail(null)}/>}
     {typeof detail === 'number' && <HorseDetails horse={detail} onClose={() => setDetail(null)}/>}
   </div>

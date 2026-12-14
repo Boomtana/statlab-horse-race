@@ -185,7 +185,7 @@ select:disabled, textarea:disabled { color: #465548; opacity: 1; background: #ef
 .sample-space li { padding: 6px 12px; white-space: nowrap; }
 .sample-space li:nth-child(even) { background: #f5f5e9; }
 .theory-section > p, .compare-panel p, .section-intro { color: var(--muted); margin: 7px 0 12px; font-size: .94rem; }
-.site-footer { display: flex; align-items: center; justify-content: space-between; padding-block: 13px 20px; border-top: 1px solid #c6ceba; font-size: .84rem; color: #596e57; }
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block: 13px 20px; border-top: 1px solid #c6ceba; font-size: .84rem; color: #596e57; }
 .site-footer > span:first-child { display: flex; align-items: center; gap: 6px; font: 600 1rem var(--display); }
 .site-footer .brand-mark { width: 21px; height: 21px; }
 .legend, .legend span { display: flex; align-items: center; }
